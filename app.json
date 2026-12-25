@@ -1,35 +1,41 @@
 {
   "expo": {
-    "name": "swiftyProtein",
+    "name": "Swifty Protein",
     "slug": "swiftyProtein",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "default",
-    "icon": "./assets/Swifty.png",
-    "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/Swifty.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
-    "updates": {
-      "fallbackToCacheTimeout": 0
-    },
-    "assetBundlePatterns": [
-      "**/*"
-    ],
+    "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.ouseqqam.swiftyProtein"
     },
     "android": {
+      "package": "com.ouseqqam.swiftyProtein",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/Swifty.png",
-        "backgroundColor": "#FFFFFF"
-      },
-      "package": "com.ouseqqam.swiftyProtein"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "monochromeImage": "./assets/monochrome-icon.png",
+        "backgroundColor": "#0a1f44"
+      }
     },
     "web": {
-      "favicon": "./assets/blueColor.png"
-    }
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "backgroundColor": "#0a1f44"
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Swifty Protein uses Face ID to unlock the app."
+        }
+      ],
+      "expo-font"
+    ]
   }
 }
