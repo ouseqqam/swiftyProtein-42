@@ -1,10 +1,17 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { Alert, AppState, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, AppState, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import logo from '../../assets/logo.png';
-import { colors } from '../theme';
+import Button from '../components/Button';
+import Logo from '../components/Logo';
+import MoleculeDrawing from '../components/MoleculeDrawing';
+import { findInCatalog } from '../data/catalog';
+import { colors, fonts } from '../theme';
+
+const heme = findInCatalog('HEM');
 
 /** Leaving the prompt is a choice, not a failed attempt. */
 const CANCELLED = ['user_cancel', 'system_cancel', 'app_cancel'];
@@ -53,48 +60,76 @@ export default function LockScreen({ onUnlock }: Props) {
     }
   };
 
+  const { width, height } = useWindowDimensions();
+  const drawing = Math.max(width, height) * 1.05;
+  const short = height < 560;
+  const logo = short ? 88 : 132;
+
   return (
     <View style={styles.container}>
-      <Image source={logo} style={styles.logo} accessibilityLabel="Swifty Protein" />
-      {secured === false && (
-        <Text style={styles.hint}>
-          This device has no fingerprint, face or passcode set up, so the app cannot be locked.
-        </Text>
-      )}
-      {secured !== null && (
-        <TouchableOpacity
-          accessibilityRole="button"
-          disabled={busy}
-          onPress={secured ? authenticate : onUnlock}
-          style={[styles.button, busy && styles.busy]}
+      <StatusBar style="light" />
+      {heme && (
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[styles.backdrop, { left: width * 0.3, top: -drawing * 0.24 }]}
         >
-          <Text style={styles.label}>{secured ? 'Unlock' : 'Continue'}</Text>
-        </TouchableOpacity>
+          <MoleculeDrawing
+            entry={heme}
+            height={drawing}
+            line={colors.navyRaised}
+            plain
+            weight={drawing / 80}
+            width={drawing}
+          />
+        </View>
       )}
+      <SafeAreaView style={styles.content}>
+        {/* The drawing has a margin; this lines it up with the text. */}
+        <View style={{ height: logo, marginLeft: -logo * 0.17 }}>
+          <Logo size={logo} />
+        </View>
+        <Text accessibilityRole="header" style={styles.title}>
+          {short ? 'Swifty Protein' : 'Swifty\nProtein'}
+        </Text>
+        <Text style={styles.text}>
+          {secured === false
+            ? 'This device has no fingerprint, face or passcode set up, so the app cannot be locked.'
+            : 'Small molecules from the Protein Data Bank, in 3D.'}
+        </Text>
+        <View style={styles.action}>
+          {secured !== null && (
+            <Button
+              disabled={busy}
+              label={secured ? 'Unlock' : 'Continue'}
+              onPress={secured ? authenticate : onUnlock}
+            />
+          )}
+        </View>
+      </SafeAreaView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    backgroundColor: colors.background,
-    justifyContent: 'center',
-    padding: 24,
+  container: { ...StyleSheet.absoluteFill, backgroundColor: colors.navy, overflow: 'hidden' },
+  backdrop: { position: 'absolute' },
+  content: { flex: 1, justifyContent: 'flex-end', padding: 28 },
+  title: {
+    color: colors.onNavy,
+    flexShrink: 0,
+    fontFamily: fonts.display,
+    fontSize: 56,
+    lineHeight: 58,
+    marginTop: 20,
   },
-  logo: { height: 260, width: 260 },
-  hint: { color: colors.muted, fontSize: 15, marginTop: 16, maxWidth: 320, textAlign: 'center' },
-  button: {
-    alignItems: 'center',
-    backgroundColor: colors.primary,
-    borderRadius: 24,
-    justifyContent: 'center',
-    marginTop: 24,
-    minHeight: 48,
-    minWidth: 200,
-    paddingHorizontal: 24,
+  text: {
+    color: colors.onNavyMuted,
+    fontFamily: fonts.body,
+    fontSize: 17,
+    lineHeight: 24,
+    marginTop: 14,
+    maxWidth: 320,
   },
-  busy: { opacity: 0.5 },
-  label: { color: colors.text, fontSize: 20, fontWeight: 'bold' },
+  action: { alignItems: 'stretch', marginTop: 32, maxWidth: 420, minHeight: 56 },
 });

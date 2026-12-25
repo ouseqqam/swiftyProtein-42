@@ -1,11 +1,12 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { Color, Object3D, Vector3, type Group, type InstancedMesh, type PerspectiveCamera } from 'three';
+import { BackSide, Color, Object3D, Vector3, type Group, type InstancedMesh, type PerspectiveCamera } from 'three';
 
 import { elementColor, type ColorScheme } from '../lib/elements';
 import { ATOM_RADIUS, buildSticks, moleculeRadius } from '../lib/geometry';
 import type { Ligand } from '../lib/ligand';
 import type { ViewController } from '../lib/viewController';
+import { colors } from '../theme';
 
 export type AtomShape = 'sphere' | 'cube';
 
@@ -78,8 +79,10 @@ export default function Molecule({ ligand, shape, scheme, selected, view }: Prop
     invalidate();
   }, [atoms, sticks, scheme, shape, invalidate]);
 
-  useFrame(({ camera, size }) => {
-    if (model.current) view.apply(camera as PerspectiveCamera, model.current, size, radius);
+  useFrame(({ camera, size }, delta) => {
+    if (!model.current) return;
+    if (view.advance(delta)) invalidate();
+    view.apply(camera as PerspectiveCamera, model.current, size, radius);
   });
 
   return (
@@ -113,8 +116,9 @@ export default function Molecule({ ligand, shape, scheme, selected, view }: Prop
         )}
         {selected !== null && (
           <mesh position={atoms[selected].position}>
-            <sphereGeometry args={[ATOM_RADIUS * 1.6, 24, 16]} />
-            <meshBasicMaterial color="#ffffff" depthWrite={false} opacity={0.35} transparent />
+            {/* Only the far side is drawn, which leaves a ring around the atom. */}
+            <sphereGeometry args={[ATOM_RADIUS * 1.6, 32, 24]} />
+            <meshBasicMaterial color={colors.sky} side={BackSide} />
           </mesh>
         )}
       </group>

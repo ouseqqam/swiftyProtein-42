@@ -1,5 +1,9 @@
+import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque/700Bold';
+import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque/800ExtraBold';
+import { HankenGrotesk_500Medium } from '@expo-google-fonts/hanken-grotesk/500Medium';
+import { HankenGrotesk_700Bold } from '@expo-google-fonts/hanken-grotesk/700Bold';
+import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
-import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { AppState, BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -17,11 +21,21 @@ export default function App() {
   /** Nothing behind the lock is rendered before the first unlock. */
   const [opened, setOpened] = useState(!LOCKABLE);
 
+  const [fontsLoaded, fontError] = useFonts({
+    BricolageGrotesque_700Bold,
+    BricolageGrotesque_800ExtraBold,
+    HankenGrotesk_500Medium,
+    HankenGrotesk_700Bold,
+  });
+  // If a font is broken, the system font is still better than no app.
+  const ready = fontsLoaded || fontError !== null;
+
   useEffect(() => {
-    if (!LOCKABLE) {
-      SplashScreen.hide();
-      return;
-    }
+    if (ready && !LOCKABLE) SplashScreen.hide();
+  }, [ready]);
+
+  useEffect(() => {
+    if (!LOCKABLE) return;
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'background') setLocked(true);
     });
@@ -43,9 +57,10 @@ export default function App() {
     setLocked(false);
   };
 
+  if (!ready) return null;
+
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
       {opened && (
         <View
           accessibilityElementsHidden={locked}

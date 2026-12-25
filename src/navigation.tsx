@@ -14,11 +14,11 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 export default function Navigation() {
   return (
     <NavigationContainer>
-      <Stack.Navigator>
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen
           name="LigandList"
           component={LigandListScreen}
-          options={{ headerShown: false, title: 'Ligands' }}
+          options={{ title: 'Ligands' }}
         />
         <Stack.Screen
           name="LigandDetails"

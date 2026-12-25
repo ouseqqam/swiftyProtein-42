@@ -1,3 +1,5 @@
+<img src="assets/icon.png" width="96" alt="Swifty Protein logo" />
+
 # Swifty Protein
 
 A mobile app that shows ligands from the [Protein Data Bank](https://www.rcsb.org) in 3D.
@@ -12,9 +14,9 @@ It started as a project at 42.
 ## Features
 
 - Unlock with fingerprint, face or device passcode. The app locks again when it goes to the background.
-- Browse and search 1,242 ligands.
+- Browse 1,242 ligands as drawings, and search them by code or name.
 - Turn, zoom and move the molecule. Single, double and triple bonds are drawn as such.
-- Tap an atom to see its name and element.
+- Tap an atom to see its name and element, and see which elements a ligand is made of.
 - Switch between spheres and cubes, and between Jmol and Rasmol colours.
 - Share a picture of the current view.
 
@@ -49,9 +51,12 @@ Face ID does not work in Expo Go. To test it, build the app yourself with `npm r
 | `src/screens/`    | Lock screen, ligand list and ligand details           |
 | `src/components/` | Search bar and 3D viewer                              |
 | `src/lib/`        | Download, CIF parsing, bond geometry, touch and share |
-| `src/data/`       | List of ligands and element colours                   |
+| `src/data/`       | List of ligands, their drawings and element colours   |
+| `scripts/`        | Creates the drawings in `src/data/catalog.json`       |
 
 Molecules come from `https://files.rcsb.org/ligands/download/{ID}.cif`.
+
+To add a ligand, put its code in `src/data/ligands.ts` and run `npm run build:catalog`.
 
 ## Built with
 

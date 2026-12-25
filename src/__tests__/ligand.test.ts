@@ -1,7 +1,9 @@
+import { catalog, searchCatalog } from '../data/catalog';
 import { ligands } from '../data/ligands';
 import { parseCif } from '../lib/cif';
 import { elementColor } from '../lib/elements';
 import { fetchLigand, parseLigand } from '../lib/ligand';
+import { readableFormula, readableName } from '../lib/text';
 import { readFixture } from './fixtures';
 
 describe('parseCif', () => {
@@ -77,6 +79,29 @@ it('has a colour for every element, known or not', () => {
   expect(elementColor('C', 'jmol')).toBe('#909090');
   expect(elementColor('Cl', 'rasmol')).toMatch(/^#[0-9A-F]{6}$/i);
   expect(elementColor('X', 'jmol')).toBe('#FF1493');
+});
+
+it('writes names and formulas for people', () => {
+  expect(readableName("ADENOSINE-5'-TRIPHOSPHATE")).toBe("Adenosine-5'-triphosphate");
+  expect(readableName('N-(2S)-BUTYL ACID')).toBe('N-(2S)-Butyl acid');
+  expect(readableName('PROTOPORPHYRIN IX CONTAINING FE')).toBe('Protoporphyrin IX containing Fe');
+  expect(readableName('hexylbenzene')).toBe('hexylbenzene');
+  expect(readableFormula('C10 H16 N5 O13 P3')).toBe('C₁₀H₁₆N₅O₁₃P₃');
+});
+
+it('has a drawing for every ligand', () => {
+  expect(catalog.map(({ id }) => id)).toEqual(ligands);
+  for (const { groups, points, bonds } of catalog) {
+    expect(points).toHaveLength(groups.length * 2);
+    expect(Math.max(-1, ...bonds)).toBeLessThan(groups.length);
+  }
+});
+
+it('finds codes before names', () => {
+  const results = searchCatalog('atp').map(({ id }) => id);
+  expect(results[0]).toBe('ATP');
+  expect(searchCatalog('zinc').map(({ id }) => id)).toContain('ZN');
+  expect(searchCatalog(' ')).toBe(catalog);
 });
 
 it('lists each ligand once and leaves out UNL', () => {

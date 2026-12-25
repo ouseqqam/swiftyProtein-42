@@ -18,6 +18,10 @@ const MAX_ZOOM = 6;
 /** Slightly larger than the drawn atom, because fingers are not precise. */
 const PICK_RADIUS = ATOM_RADIUS * 1.3;
 
+/** The molecule turns into place when it appears. */
+const INTRO_SECONDS = 1.1;
+const INTRO_ANGLE = -1.4;
+
 type Size = { width: number; height: number };
 
 /** Holds how the molecule is turned, moved and zoomed, independently of React. */
@@ -26,6 +30,7 @@ export class ViewController {
   private rotation = new Quaternion();
   private pan = new Vector2();
   private zoom = 1;
+  private intro = 0;
   private worldPerPixel = 0;
   private scene: { camera: PerspectiveCamera; model: Object3D; size: Size } | null = null;
 
@@ -35,6 +40,19 @@ export class ViewController {
     return () => {
       this.invalidate = null;
     };
+  }
+
+  /** Shows the final position at once, for people who prefer less motion. */
+  skipIntro() {
+    this.intro = INTRO_SECONDS;
+    this.invalidate?.();
+  }
+
+  /** Moves the opening turn forward. Returns whether another frame is needed. */
+  advance(seconds: number): boolean {
+    // The first frame can arrive late; without a limit the turn would jump.
+    this.intro = Math.min(INTRO_SECONDS, this.intro + Math.min(seconds, 1 / 30));
+    return this.intro < INTRO_SECONDS;
   }
 
   rotateBy(dx: number, dy: number) {
@@ -72,7 +90,10 @@ export class ViewController {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
 
-    model.quaternion.copy(this.rotation);
+    const left = (1 - this.intro / INTRO_SECONDS) ** 3;
+    model.quaternion
+      .setFromAxisAngle(new Vector3(0, 1, 0), INTRO_ANGLE * left)
+      .multiply(this.rotation);
     model.position.set(this.pan.x, this.pan.y, 0);
     model.updateMatrixWorld();
 

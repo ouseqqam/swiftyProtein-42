@@ -1,4 +1,5 @@
 import { parseCif, type CifRow } from './cif';
+import { faceViewer } from './orientation';
 
 export type Vec3 = readonly [x: number, y: number, z: number];
 
@@ -38,15 +39,6 @@ function readPositions(rows: CifRow[], keys: string[]): Vec3[] | null {
   return positions.every((p) => p.every(Number.isFinite)) ? (positions as unknown as Vec3[]) : null;
 }
 
-/** Moves the molecule so that it rotates around the centre of its bounding box. */
-function centre(positions: Vec3[]): Vec3[] {
-  const middle = [0, 1, 2].map((axis) => {
-    const values = positions.map((p) => p[axis]);
-    return (Math.min(...values) + Math.max(...values)) / 2;
-  });
-  return positions.map(([x, y, z]) => [x - middle[0], y - middle[1], z - middle[2]]);
-}
-
 export function parseLigand(id: string, source: string): Ligand {
   const cif = parseCif(source);
   const info = cif.chem_comp?.[0] ?? {};
@@ -57,13 +49,14 @@ export function parseLigand(id: string, source: string): Ligand {
   const positions = readPositions(rows, IDEAL) ?? readPositions(rows, MODEL);
   if (!positions) throw new Error(`Ligand ${id} has no complete coordinates`);
 
-  const centred = centre(positions);
+  const heavy = rows.map((row) => (/^[HD]$/i.test(row.type_symbol) ? 0 : 1));
+  const placed = faceViewer(positions, heavy.includes(1) ? heavy : rows.map(() => 1));
   const atoms = rows.map((row, i): Atom => {
     const symbol = row.type_symbol;
     return {
       name: row.atom_id,
       element: symbol[0].toUpperCase() + symbol.slice(1).toLowerCase(),
-      position: centred[i],
+      position: placed[i],
     };
   });
 

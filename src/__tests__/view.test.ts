@@ -1,9 +1,10 @@
 import type { GestureResponderEvent } from 'react-native';
-import { Group, PerspectiveCamera } from 'three';
+import { Group, PerspectiveCamera, Vector3 } from 'three';
 
 import { buildSticks, moleculeRadius } from '../lib/geometry';
 import { createGestures } from '../lib/gestures';
 import { parseLigand, type Atom, type Ligand } from '../lib/ligand';
+import { faceViewer } from '../lib/orientation';
 import { ViewController } from '../lib/viewController';
 import { readFixture } from './fixtures';
 
@@ -16,6 +17,7 @@ const atom = (name: string, ...position: [number, number, number]): Atom => ({
 
 function setUp(radius = 3) {
   const view = new ViewController();
+  view.skipIntro();
   const camera = new PerspectiveCamera(50);
   const model = new Group();
   const apply = () => view.apply(camera, model, size, radius);
@@ -46,6 +48,20 @@ describe('buildSticks', () => {
   it('gives a lone atom a size', () => {
     expect(moleculeRadius(parseLigand('ZN', readFixture('ZN')))).toBeCloseTo(0.3);
   });
+});
+
+it('shows the broad side of a molecule, without mirroring it', () => {
+  // Longest along z, then along x: these should end up along x and y.
+  const turned = faceViewer([[0, 0, 5], [0, 0, -5], [2, 0, 0], [-2, 0, 0], [0, 1, 0]], [1, 1, 1, 1, 1]);
+  expect(Math.abs(turned[0][0] - turned[1][0])).toBeCloseTo(10);
+  expect(Math.abs(turned[2][1] - turned[3][1])).toBeCloseTo(4);
+
+  const volume = (p: (readonly number[])[]) => {
+    const [a, b, c] = [p[0], p[2], p[4]].map((q) => new Vector3(...q).sub(new Vector3(...p[1])));
+    return a.dot(b.cross(c));
+  };
+  const original = [[0, 0, 5], [0, 0, -5], [2, 0, 0], [-2, 0, 0], [0, 1, 0]];
+  expect(volume(turned)).toBeCloseTo(volume(original));
 });
 
 describe('ViewController', () => {

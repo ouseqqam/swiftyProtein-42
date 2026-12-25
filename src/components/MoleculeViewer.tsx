@@ -1,30 +1,69 @@
 import { Canvas, type RootState } from '@react-three/fiber';
-import { useMemo, useRef, useState } from 'react';
-import { Alert, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Alert,
+  Platform,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { ColorScheme } from '../lib/elements';
+import { elementColor, elementName, type ColorScheme } from '../lib/elements';
 import { createGestures } from '../lib/gestures';
-import type { Ligand } from '../lib/ligand';
+import type { Atom, Ligand } from '../lib/ligand';
 import { shareSnapshot } from '../lib/shareSnapshot';
+import { readableFormula, readableName } from '../lib/text';
 import { ViewController } from '../lib/viewController';
-import { colors } from '../theme';
+import { colors, fonts } from '../theme';
 import Molecule, { type AtomShape } from './Molecule';
+import Segments from './Segments';
+import ViewerHeader from './ViewerHeader';
 
-type Props = { ligand: Ligand };
+const SHAPES = [
+  { value: 'sphere', label: 'Spheres' },
+  { value: 'cube', label: 'Cubes' },
+] as const;
 
-export default function MoleculeViewer({ ligand }: Props) {
+const SCHEMES = [
+  { value: 'jmol', label: 'Jmol' },
+  { value: 'rasmol', label: 'Rasmol' },
+] as const;
+
+/** Elements of the ligand with their number of atoms, most frequent first. */
+function countElements(atoms: readonly Atom[]): [element: string, count: number][] {
+  const counts = new Map<string, number>();
+  for (const { element } of atoms) counts.set(element, (counts.get(element) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1]);
+}
+
+type Props = { ligand: Ligand; onBack: () => void };
+
+export default function MoleculeViewer({ ligand, onBack }: Props) {
   const [shape, setShape] = useState<AtomShape>('sphere');
   const [scheme, setScheme] = useState<ColorScheme>('jmol');
   const [selected, setSelected] = useState<number | null>(null);
   const [sharing, setSharing] = useState(false);
   const three = useRef<RootState>(null);
 
+  const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+  const wide = window.width > window.height;
+
   const [view] = useState(() => new ViewController());
   const gestures = useMemo(
     () => createGestures(view, (x, y) => setSelected(view.pick(x, y, ligand.atoms))),
     [view, ligand]
   );
+  const elements = useMemo(() => countElements(ligand.atoms), [ligand]);
+
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
+      if (reduced) view.skipIntro();
+    });
+  }, [view]);
 
   // Browsers without a touch screen cannot pinch.
   const wheelZoom = Platform.OS === 'web' && {
@@ -45,94 +84,129 @@ export default function MoleculeViewer({ ligand }: Props) {
   };
 
   const atom = selected === null ? null : ligand.atoms[selected];
+  const name = readableName(ligand.name || ligand.id);
 
   return (
-    <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.container}>
-      <View style={styles.toolbar}>
-        <ToolbarButton
-          label={shape === 'cube' ? 'Sphere' : 'Cube'}
-          onPress={() => setShape(shape === 'cube' ? 'sphere' : 'cube')}
-        />
-        <ToolbarButton
-          label={scheme === 'jmol' ? 'Rasmol' : 'Jmol'}
-          onPress={() => setScheme(scheme === 'jmol' ? 'rasmol' : 'jmol')}
-        />
-        <ToolbarButton disabled={sharing} label="Share" onPress={share} />
+    <View style={[styles.container, wide && styles.wide]}>
+      <View style={[styles.main, { paddingLeft: insets.left, paddingTop: insets.top }]}>
+        <ViewerHeader onBack={onBack} onShare={share} sharing={sharing} title={ligand.id} />
+        <View style={styles.stage}>
+          <Canvas
+            camera={{ fov: 50 }}
+            flat
+            frameloop="demand"
+            onCreated={(state) => {
+              three.current = state;
+              state.gl.setClearColor(colors.navy, 1);
+            }}
+          >
+            <Molecule
+              ligand={ligand}
+              scheme={scheme}
+              selected={selected}
+              shape={shape}
+              view={view}
+            />
+          </Canvas>
+          <View
+            {...gestures.panHandlers}
+            {...wheelZoom}
+            accessibilityLabel={`3D model of ${name}`}
+            accessibilityRole="image"
+            style={styles.touchArea}
+            testID="touch-area"
+          />
+        </View>
       </View>
 
-      <View style={styles.stage}>
-        <Canvas
-          camera={{ fov: 50 }}
-          flat
-          frameloop="demand"
-          onCreated={(state) => {
-            three.current = state;
-            state.gl.setClearColor(colors.viewer, 1);
-          }}
-        >
-          <Molecule ligand={ligand} scheme={scheme} selected={selected} shape={shape} view={view} />
-        </Canvas>
-        <View
-          {...gestures.panHandlers}
-          {...wheelZoom}
-          accessibilityLabel={`3D model of ${ligand.name || ligand.id}`}
-          accessibilityRole="image"
-          style={styles.touchArea}
-          testID="touch-area"
-        />
+      <View
+        style={[
+          styles.panel,
+          wide
+            ? [styles.panelWide, { paddingRight: insets.right + 20, paddingTop: insets.top + 20 }]
+            : styles.panelTall,
+          { paddingBottom: insets.bottom + 20 },
+        ]}
+      >
+        <View accessibilityLiveRegion="polite" style={styles.info}>
+          {atom ? (
+            <>
+              <View style={styles.atomRow}>
+                <View
+                  style={[styles.atomDot, { backgroundColor: elementColor(atom.element, scheme) }]}
+                />
+                <Text style={styles.title}>{elementName(atom.element)}</Text>
+              </View>
+              <Text style={styles.text}>
+                Atom {atom.name} of {ligand.atoms.length}
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text numberOfLines={2} style={styles.title}>
+                {name}
+              </Text>
+              <Text style={styles.formula}>{readableFormula(ligand.formula)}</Text>
+            </>
+          )}
+        </View>
+
+        <View style={styles.legend}>
+          {elements.map(([element, count]) => (
+            <View
+              key={element}
+              accessible
+              accessibilityLabel={`${count} ${elementName(element)}`}
+              style={styles.legendItem}
+            >
+              <View style={[styles.legendDot, { backgroundColor: elementColor(element, scheme) }]} />
+              <Text style={styles.legendText}>
+                {element} <Text style={styles.legendCount}>{count}</Text>
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        <View style={styles.controls}>
+          <Segments label="Atom shape" onChange={setShape} options={SHAPES} value={shape} />
+          <Segments label="Colours" onChange={setScheme} options={SCHEMES} value={scheme} />
+        </View>
       </View>
-
-      <View style={styles.info}>
-        {atom ? (
-          <>
-            <Text style={styles.infoTitle}>Atom {atom.name}</Text>
-            <Text style={styles.infoText}>Element: {atom.element}</Text>
-          </>
-        ) : (
-          <>
-            <Text numberOfLines={2} style={styles.infoTitle}>
-              {ligand.name || ligand.id}
-            </Text>
-            <Text style={styles.infoText}>{ligand.formula || 'Tap an atom to identify it'}</Text>
-          </>
-        )}
-      </View>
-    </SafeAreaView>
-  );
-}
-
-type ToolbarButtonProps = { label: string; onPress: () => void; disabled?: boolean };
-
-function ToolbarButton({ label, onPress, disabled }: ToolbarButtonProps) {
-  return (
-    <TouchableOpacity
-      accessibilityRole="button"
-      disabled={disabled}
-      onPress={onPress}
-      style={[styles.button, disabled && styles.disabled]}
-    >
-      <Text style={styles.buttonLabel}>{label}</Text>
-    </TouchableOpacity>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { backgroundColor: colors.viewer, flex: 1 },
-  toolbar: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 12 },
-  button: {
-    alignItems: 'center',
-    borderColor: colors.primary,
-    borderRadius: 22,
-    borderWidth: 1,
-    justifyContent: 'center',
-    minHeight: 44,
-    paddingHorizontal: 20,
-  },
-  disabled: { opacity: 0.5 },
-  buttonLabel: { color: colors.onViewer, fontSize: 18, fontWeight: 'bold' },
+  container: { backgroundColor: colors.navy, flex: 1 },
+  wide: { flexDirection: 'row' },
+  main: { flex: 1 },
   stage: { flex: 1 },
   touchArea: { ...StyleSheet.absoluteFill },
-  info: { minHeight: 76, paddingHorizontal: 20, paddingVertical: 12 },
-  infoTitle: { color: colors.onViewer, fontSize: 17, fontWeight: 'bold' },
-  infoText: { color: colors.onViewer, fontSize: 15, marginTop: 4 },
+  panel: { backgroundColor: colors.navyRaised, gap: 16, paddingHorizontal: 20 },
+  panelTall: { borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 22 },
+  panelWide: {
+    borderBottomLeftRadius: 28,
+    borderTopLeftRadius: 28,
+    justifyContent: 'space-between',
+    width: 340,
+  },
+  info: { minHeight: 82 },
+  title: {
+    color: colors.onNavy,
+    flexShrink: 1,
+    fontFamily: fonts.title,
+    fontSize: 22,
+    lineHeight: 28,
+  },
+  text: { color: colors.onNavyMuted, fontFamily: fonts.body, fontSize: 16, lineHeight: 24 },
+  // The small digits need a larger size than normal text.
+  formula: { color: colors.onNavyMuted, fontFamily: fonts.body, fontSize: 20, lineHeight: 28 },
+  atomRow: { alignItems: 'center', flexDirection: 'row', gap: 10 },
+  atomDot: { borderRadius: 10, height: 20, width: 20 },
+  legend: { columnGap: 18, flexDirection: 'row', flexWrap: 'wrap', rowGap: 6 },
+  legendItem: { alignItems: 'center', flexDirection: 'row', gap: 7 },
+  legendDot: { borderRadius: 6, height: 12, width: 12 },
+  legendText: { color: colors.onNavy, fontFamily: fonts.strong, fontSize: 15 },
+  legendCount: { color: colors.onNavyMuted, fontFamily: fonts.body },
+  controls: { flexDirection: 'row', gap: 10 },
 });

@@ -40,7 +40,7 @@ beforeEach(() => {
 async function openApp() {
   await render(<App />);
   await fireEvent.press(await screen.findByText('Unlock'));
-  await screen.findByText('Ligand list');
+  await screen.findByText('Ligands');
 }
 
 describe('lock', () => {
@@ -49,7 +49,7 @@ describe('lock', () => {
     await render(<App />);
     await fireEvent.press(await screen.findByText('Unlock'));
     expect(Alert.alert).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText('Ligand list')).toBeNull();
+    expect(screen.queryByText('Ligands')).toBeNull();
   });
 
   it('does not complain when the user cancels', async () => {
@@ -57,7 +57,7 @@ describe('lock', () => {
     await render(<App />);
     await fireEvent.press(await screen.findByText('Unlock'));
     expect(Alert.alert).not.toHaveBeenCalled();
-    expect(screen.queryByText('Ligand list')).toBeNull();
+    expect(screen.queryByText('Ligands')).toBeNull();
   });
 
   it('stays locked when the security check fails', async () => {
@@ -71,7 +71,7 @@ describe('lock', () => {
     auth.getEnrolledLevelAsync.mockResolvedValue(SecurityLevel.NONE);
     await render(<App />);
     await fireEvent.press(await screen.findByText('Continue'));
-    expect(await screen.findByText('Ligand list')).toBeTruthy();
+    expect(await screen.findByText('Ligands')).toBeTruthy();
     expect(auth.authenticateAsync).not.toHaveBeenCalled();
   });
 
@@ -90,17 +90,19 @@ describe('ligands', () => {
     global.fetch = realFetch;
   });
 
-  it('searches in any letter case, and clears the search when closed', async () => {
+  it('searches codes and names in any letter case, and clears the search', async () => {
     await openApp();
-    await fireEvent.press(screen.getByLabelText('Search'));
     await fireEvent.changeText(screen.getByLabelText('Search ligands'), ' atp');
     expect(await screen.findByText('ATP')).toBeTruthy();
     expect(screen.queryByText('001')).toBeNull();
 
+    await fireEvent.changeText(screen.getByLabelText('Search ligands'), 'zinc');
+    expect(await screen.findByText('ZN')).toBeTruthy();
+
     await fireEvent.changeText(screen.getByLabelText('Search ligands'), 'nothing');
     expect(await screen.findByText('No ligand found')).toBeTruthy();
 
-    await fireEvent.press(screen.getByLabelText('Close search'));
+    await fireEvent.press(screen.getByLabelText('Clear search'));
     expect(await screen.findByText('001')).toBeTruthy();
   });
 
